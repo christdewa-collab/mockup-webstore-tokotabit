@@ -13,7 +13,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { CartProvider } from "@/lib/cart";
 import { PrototypeProvider } from "@/lib/prototype";
-import { Header, StickyCart } from "@/components/store/parts";
+import { Header, StickyCart, StorefrontGate } from "@/components/store/parts";
 import { Toaster } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -87,10 +87,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Tabyte" },
-      { name: "description", content: "Marketplace ceria untuk belanja harian." },
+      { name: "description", content: "Belanja produk pilihan dari satu toko di Tabyte." },
       
       { property: "og:title", content: "Tabyte" },
-      { property: "og:description", content: "Marketplace ceria untuk belanja harian." },
+      { property: "og:description", content: "Belanja produk pilihan dari satu toko di Tabyte." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -131,14 +131,13 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <CartProvider>
-        <PrototypeProvider>
+      <PrototypeProvider>
+        <CartProvider>
         <Header />
-        <Outlet />
-        <StickyCart />
+        <StorefrontGate><Outlet /><StickyCart /></StorefrontGate>
         <Toaster position="top-center" />
-        </PrototypeProvider>
-      </CartProvider>
+        </CartProvider>
+      </PrototypeProvider>
     </QueryClientProvider>
   );
 }

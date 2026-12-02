@@ -43,6 +43,7 @@ function Cart() {
             <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">
               <div>
                 <p className="line-clamp-2 text-sm font-medium">{l.product.name}</p>
+                {!!l.product.poDays && <p className="mt-1 text-xs text-primary">Pre-Order · dikirim ±{l.product.poDays} hari</p>}
                 <span className="mt-1.5 inline-block rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">{l.variant}</span>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">

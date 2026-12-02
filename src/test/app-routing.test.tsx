@@ -14,7 +14,7 @@ describe("App routing", () => {
 
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
-  it.each(["/seller", "/seller/products", "/seller/orders", "/seller/profile", "/seller/business", "/seller/finance", "/admin", "/admin/stores", "/admin/verif", "/admin/withdrawals", "/admin/accounts", "/admin/disputes", "/admin/audit", "/onboarding"])("matches the prototype segment at %s", (path) => {
+  it.each(["/seller", "/seller/products", "/seller/orders", "/seller/profile", "/seller/business", "/seller/finance", "/admin", "/admin/stores", "/admin/verif", "/admin/withdrawals", "/admin/accounts", "/admin/disputes", "/admin/audit", "/onboarding", "/checkout", "/masuk", "/pesanan"])("matches the prototype segment at %s", (path) => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
     const matches = router.matchRoutes(path);
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);

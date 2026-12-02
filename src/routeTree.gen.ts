@@ -13,7 +13,9 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as KeranjangRouteImport } from './routes/keranjang'
+import { Route as MasukRouteImport } from './routes/masuk'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as PesananRouteImport } from './routes/pesanan'
 import { Route as SellerRouteImport } from './routes/seller'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminSectionRouteImport } from './routes/admin.$section'
@@ -41,9 +43,19 @@ const KeranjangRoute = KeranjangRouteImport.update({
   path: '/keranjang',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MasukRoute = MasukRouteImport.update({
+  id: '/masuk',
+  path: '/masuk',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OnboardingRoute = OnboardingRouteImport.update({
   id: '/onboarding',
   path: '/onboarding',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PesananRoute = PesananRouteImport.update({
+  id: '/pesanan',
+  path: '/pesanan',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SellerRoute = SellerRouteImport.update({
@@ -82,7 +94,9 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteWithChildren
   '/checkout': typeof CheckoutRoute
   '/keranjang': typeof KeranjangRoute
+  '/masuk': typeof MasukRoute
   '/onboarding': typeof OnboardingRoute
+  '/pesanan': typeof PesananRoute
   '/seller': typeof SellerRouteWithChildren
   '/admin/$section': typeof AdminSectionRoute
   '/produk/$id': typeof ProdukIdRoute
@@ -94,7 +108,9 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/checkout': typeof CheckoutRoute
   '/keranjang': typeof KeranjangRoute
+  '/masuk': typeof MasukRoute
   '/onboarding': typeof OnboardingRoute
+  '/pesanan': typeof PesananRoute
   '/admin/$section': typeof AdminSectionRoute
   '/produk/$id': typeof ProdukIdRoute
   '/seller/$section': typeof SellerSectionRoute
@@ -107,7 +123,9 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteWithChildren
   '/checkout': typeof CheckoutRoute
   '/keranjang': typeof KeranjangRoute
+  '/masuk': typeof MasukRoute
   '/onboarding': typeof OnboardingRoute
+  '/pesanan': typeof PesananRoute
   '/seller': typeof SellerRouteWithChildren
   '/admin/$section': typeof AdminSectionRoute
   '/produk/$id': typeof ProdukIdRoute
@@ -122,7 +140,9 @@ export interface FileRouteTypes {
     | '/admin'
     | '/checkout'
     | '/keranjang'
+    | '/masuk'
     | '/onboarding'
+    | '/pesanan'
     | '/seller'
     | '/admin/$section'
     | '/produk/$id'
@@ -134,7 +154,9 @@ export interface FileRouteTypes {
     | '/'
     | '/checkout'
     | '/keranjang'
+    | '/masuk'
     | '/onboarding'
+    | '/pesanan'
     | '/admin/$section'
     | '/produk/$id'
     | '/seller/$section'
@@ -146,7 +168,9 @@ export interface FileRouteTypes {
     | '/admin'
     | '/checkout'
     | '/keranjang'
+    | '/masuk'
     | '/onboarding'
+    | '/pesanan'
     | '/seller'
     | '/admin/$section'
     | '/produk/$id'
@@ -160,7 +184,9 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRouteWithChildren
   CheckoutRoute: typeof CheckoutRoute
   KeranjangRoute: typeof KeranjangRoute
+  MasukRoute: typeof MasukRoute
   OnboardingRoute: typeof OnboardingRoute
+  PesananRoute: typeof PesananRoute
   SellerRoute: typeof SellerRouteWithChildren
   ProdukIdRoute: typeof ProdukIdRoute
 }
@@ -195,11 +221,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof KeranjangRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/masuk': {
+      id: '/masuk'
+      path: '/masuk'
+      fullPath: '/masuk'
+      preLoaderRoute: typeof MasukRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/onboarding': {
       id: '/onboarding'
       path: '/onboarding'
       fullPath: '/onboarding'
       preLoaderRoute: typeof OnboardingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pesanan': {
+      id: '/pesanan'
+      path: '/pesanan'
+      fullPath: '/pesanan'
+      preLoaderRoute: typeof PesananRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/seller': {
@@ -277,7 +317,9 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   CheckoutRoute: CheckoutRoute,
   KeranjangRoute: KeranjangRoute,
+  MasukRoute: MasukRoute,
   OnboardingRoute: OnboardingRoute,
+  PesananRoute: PesananRoute,
   SellerRoute: SellerRouteWithChildren,
   ProdukIdRoute: ProdukIdRoute,
 }

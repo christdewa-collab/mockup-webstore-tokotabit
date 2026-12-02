@@ -1,30 +1,181 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Check, ArrowRight, ArrowLeft, Store, ShieldCheck, Package } from "lucide-react";
+import { ArrowRight, Mail, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Field } from "./seller";
 import { usePrototype } from "@/lib/prototype";
-import { REQUIRED_DOCS, missingDocs, type BusinessType } from "@/lib/workflow";
-import coverBlue from "@/assets/cover-blue.jpg";
+import { Field, ProfileForm, BusinessForm } from "./shop-setup";
+import { Status } from "./shared";
 
-const steps = ["Akun", "Profil toko", "Info usaha", "Tinjau"];
 export function Onboarding() {
-  const { setShops, log } = usePrototype();
-  const [step, setStep] = useState(0); const [done, setDone] = useState(false);
-  const [data, setData] = useState({ owner: "", email: "", password: "", name: "", city: "Surabaya", description: "", type: "Perorangan" as BusinessType, tax: "", legal: "" }); const [docs, setDocs] = useState<string[]>([]);
-  const missing = missingDocs(data.type, docs);
-  const change = (key: keyof typeof data, value: string) => setData(d => ({ ...d, [key]: value }));
-  return <main className="grid min-h-[calc(100dvh-110px)] lg:grid-cols-[0.9fr_1.1fr]">
-    <section className="relative isolate hidden overflow-hidden bg-primary lg:block"><img src={coverBlue} alt="Perkakas dan elektronik Tabyte" className="absolute inset-0 h-full w-full object-cover object-right" /><div className="absolute inset-0 bg-cover-shade" /><div className="relative flex h-full flex-col justify-between p-12 text-primary-foreground"><div><p className="mb-6 text-xs font-semibold">MULAI BERSAMA TABYTE</p><h1 className="max-w-sm text-5xl font-extrabold leading-tight">Toko kamu.<br />Peluang baru.</h1><p className="mt-5 max-w-xs text-sm leading-6 text-primary-foreground/85">Perkakas, elektronik, dan kebutuhan rumah untuk setiap pembeli.</p></div><div className="space-y-5">{[{ icon: Store, text: "Identitas toko milikmu" }, { icon: Package, text: "Katalog produk pilihan" }, { icon: ShieldCheck, text: "Usaha terverifikasi" }].map(({ icon: Icon, text }) => <div key={text} className="flex items-center gap-3 text-sm"><Icon className="h-5 w-5 text-sunny" />{text}</div>)}</div></div></section>
-    <section className="px-5 py-9 sm:px-12 lg:px-16"><div className="mx-auto max-w-lg">
-      {done ? <div className="py-16"><span className="mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-mint/40 text-success"><Check className="h-7 w-7" /></span><h1 className="text-3xl font-extrabold text-brand-ink">Toko diajukan<span className="text-coral">.</span></h1><p className="mt-4 text-sm leading-6 text-muted-foreground">{data.name} sudah masuk antrean peninjauan usaha.</p><Button asChild variant="coral" className="mt-7"><Link to="/admin/$section" params={{ section: "verif" }}>Lihat pengajuan<ArrowRight /></Link></Button><p className="mt-5 text-xs text-muted-foreground">Mode prototipe · Tidak ada email yang dikirim</p></div> : <><p className="text-[10px] font-semibold text-muted-foreground">ONBOARDING PENJUAL</p><h1 className="mb-7 mt-3 text-3xl font-extrabold text-brand-ink">{["Buka toko di Tabyte", "Kenalkan tokomu", "Lengkapi info usaha", "Tinjau pengajuan"][step]}<span className="text-coral">.</span></h1><div className="mb-8 flex border-b">{steps.map((s, i) => <div key={s} className={`flex flex-1 items-center justify-center gap-1.5 border-b-2 pb-3 text-xs ${i === step ? "border-primary font-semibold text-primary" : "border-transparent text-muted-foreground"}`}>{i < step && <Check className="h-3 w-3" />}{s}</div>)}</div>
-      <form onSubmit={e => { e.preventDefault(); if (step === 2 && missing.length) return; if (step < 3) { setStep(s => s + 1); return; } setShops(s => [...s, { id: data.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"), name: data.name, owner: data.owner, email: data.email, city: data.city, description: data.description, status: "Menunggu verifikasi", businessType: data.type, legalName: data.legal || data.owner, npwp: data.tax, documents: docs, profileComplete: true, midtransSubId: "" }]); log(`Toko ${data.name} mengajukan verifikasi usaha`); setData(d => ({ ...d, password: "" })); setDone(true); }} className="space-y-5">
-      {step === 0 && <><Field label="Nama lengkap"><Input value={data.owner} onChange={e => change("owner", e.target.value)} autoComplete="name" required /></Field><Field label="Email"><Input value={data.email} onChange={e => change("email", e.target.value)} type="email" autoComplete="email" required /></Field><Field label="Kata sandi"><Input value={data.password} onChange={e => change("password", e.target.value)} type="password" autoComplete="new-password" required /></Field></>}
-      {step === 1 && <><Field label="Nama toko"><Input value={data.name} onChange={e => change("name", e.target.value)} required /></Field><Field label="Kota asal pengiriman"><select value={data.city} onChange={e => change("city", e.target.value)} className="h-10 w-full rounded-md border bg-background px-3 text-sm">{["Surabaya", "Malang", "Jakarta Selatan", "Bandung"].map(c => <option key={c}>{c}</option>)}</select></Field><Field label="Deskripsi toko"><textarea value={data.description} onChange={e => change("description", e.target.value)} required rows={4} className="w-full rounded-md border bg-background p-3 text-sm" /></Field></>}
-      {step === 2 && <><Field label="Jenis usaha"><select value={data.type} onChange={e => { change("type", e.target.value); setDocs([]); }} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option>Perorangan</option><option>Perusahaan</option></select></Field><Field label="Nama legal"><Input value={data.legal} onChange={e => change("legal", e.target.value)} required /></Field><Field label="NPWP"><Input value={data.tax} onChange={e => change("tax", e.target.value)} required /></Field><div className="space-y-2"><span className="text-xs font-medium">Dokumen wajib</span>{REQUIRED_DOCS[data.type].map(doc => <label key={doc} className="flex items-center gap-3 rounded-md border border-dashed p-3 text-sm"><span className="w-32 shrink-0">{doc}</span>{docs.includes(doc) ? <span className="flex items-center gap-1 text-xs text-success"><Check className="h-3 w-3" />Terunggah</span> : <Input type="file" aria-label={`Unggah ${doc}`} accept=".pdf,.jpg,.jpeg,.png" onChange={e => { if (e.target.files?.length) setDocs(d => [...d, doc]); }} className="min-w-0 border-0 p-0 shadow-none" />}</label>)}{missing.length > 0 && <p className="text-xs text-sale">Tombol Lanjut aktif setelah semua dokumen wajib diunggah.</p>}</div></>}
-      {step === 3 && <dl className="space-y-4 border-y py-5">{[["Pemilik", data.owner], ["Email", data.email], ["Toko", data.name], ["Kota", data.city], ["Jenis usaha", data.type], ["Dokumen", docs.join(", ")]].map(([label, value]) => <div key={label} className="grid grid-cols-[100px_minmax(0,1fr)] gap-3 text-sm"><dt className="text-muted-foreground">{label}</dt><dd className="break-words font-medium">{value}</dd></div>)}</dl>}
-      <div className="flex items-center justify-between gap-3 pt-3">{step > 0 ? <Button variant="outline" type="button" onClick={() => setStep(s => s - 1)}><ArrowLeft />Kembali</Button> : <Button asChild variant="ghost"><Link to="/">Kembali ke toko</Link></Button>}<Button type="submit" variant="coral" disabled={step === 2 && missing.length > 0}>{step === 3 ? "Ajukan toko" : "Lanjut"}<ArrowRight /></Button></div></form><p className="mt-8 text-[10px] text-muted-foreground">Mode prototipe · Data contoh, tidak tersimpan setelah halaman dimuat ulang</p></>}
-    </div></section>
-  </main>;
+  const { shops, shop, setActiveShopId, acceptInvitation, goLiveFor } = usePrototype();
+  const [requestedStep, setStep] = useState(0);
+  const step =
+    shop && ["Menunggu verifikasi", "Terverifikasi", "Aktif", "Ditangguhkan"].includes(shop.status)
+      ? 3
+      : shop?.status !== "Undangan terkirim" && requestedStep === 0
+        ? 1
+        : requestedStep;
+  const [error, setError] = useState("");
+  const [started, setStarted] = useState(false);
+  const invited = shops.filter((s) =>
+    [
+      "Undangan terkirim",
+      "Menyiapkan toko",
+      "Perlu revisi",
+      "Menunggu verifikasi",
+      "Terverifikasi",
+    ].includes(s.status),
+  );
+  if (!started || !shop)
+    return (
+      <main className="mx-auto max-w-3xl px-5 py-10">
+        <p className="text-xs text-muted-foreground">ONBOARDING PENJUAL</p>
+        <h1 className="mb-7 mt-3 text-3xl font-extrabold text-brand-ink">
+          Undangan toko<span className="text-coral">.</span>
+        </h1>
+        <div className="divide-y border-y">
+          {invited.map((s) => (
+            <div key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-5">
+              <div>
+                <p className="font-semibold">{s.name}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {s.email} · {s.id}.tabyte.id
+                </p>
+              </div>
+              <Button
+                onClick={() => {
+                  setActiveShopId(s.id);
+                  setStep(s.status === "Undangan terkirim" ? 0 : 1);
+                  setStarted(true);
+                }}
+              >
+                {" "}
+                {s.status === "Undangan terkirim" ? "Buka undangan" : "Lanjutkan persiapan"}
+                <ArrowRight />
+              </Button>
+            </div>
+          ))}
+        </div>
+        {!invited.length && (
+          <p className="py-5 text-sm text-muted-foreground">Belum ada undangan toko.</p>
+        )}
+        <Button asChild variant="outline" className="mt-6">
+          <Link to="/admin/$section" params={{ section: "stores" }}>
+            <Mail />
+            Onboarding toko oleh Webmaster
+          </Link>
+        </Button>
+        <p className="mt-6 text-xs text-muted-foreground">
+          Mode prototipe · Undangan dan kata sandi hanya simulasi, tidak ada email dikirim.
+        </p>
+      </main>
+    );
+  return (
+    <main className="mx-auto max-w-3xl px-5 py-10">
+      <div className="mb-6 flex flex-wrap justify-between gap-3">
+        <div>
+          <p className="text-xs text-muted-foreground">{shop.id}.tabyte.id</p>
+          <h1 className="mt-2 text-3xl font-extrabold text-brand-ink">
+            {shop.name}
+            <span className="text-coral">.</span>
+          </h1>
+        </div>
+        <Status>{shop.status}</Status>
+      </div>
+      <ol className="mb-8 grid grid-cols-4 border-b text-center text-xs">
+        {["Terima undangan", "Profil toko", "Info usaha", "Kesiapan toko"].map((s, i) => (
+          <li
+            key={s}
+            className={`border-b-2 px-1 pb-3 ${step === i ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}
+          >
+            {i < step && <Check className="mr-1 inline h-3 w-3" />}
+            {s}
+          </li>
+        ))}
+      </ol>
+      {step === 0 && (
+        <form
+          className="max-w-lg space-y-5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const d = new FormData(e.currentTarget);
+            const password = String(d.get("password"));
+            if (password.length < 8 || password !== d.get("confirm")) {
+              setError("Kata sandi minimal 8 karakter dan konfirmasi harus sama.");
+              return;
+            }
+            if (!acceptInvitation(shop.id, password, String(d.get("confirm")))) {
+              setError("Undangan sudah diterima atau tidak lagi tersedia.");
+              return;
+            }
+            e.currentTarget.reset();
+            setStep(1);
+          }}
+        >
+          <p className="text-sm">
+            Undangan untuk {shop.owner} · {shop.email}
+          </p>
+          <Field label="Kata sandi simulasi">
+            <Input name="password" type="password" minLength={8} required />
+          </Field>
+          <Field label="Konfirmasi kata sandi">
+            <Input name="confirm" type="password" required />
+          </Field>
+          {error && (
+            <p role="alert" className="text-xs text-sale">
+              {error}
+            </p>
+          )}
+          <Button type="submit">Terima undangan & lanjut</Button>
+        </form>
+      )}
+      {step === 1 && <ProfileForm key={shop.id} shop={shop} onSaved={() => setStep(2)} />}
+      {step === 2 && <BusinessForm key={shop.id} shop={shop} onSaved={() => setStep(3)} />}
+      {step === 3 && (
+        <div className="space-y-5">
+          <h2 className="text-xl font-semibold">Kesiapan toko</h2>
+          <p className="text-sm">
+            {shop.status === "Menunggu verifikasi"
+              ? "Dokumen menunggu pemeriksaan Webmaster."
+              : shop.status === "Aktif"
+                ? "Toko sudah aktif dan terverifikasi."
+                : "Lengkapi persyaratan sebelum toko aktif."}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            Seller Center sudah tersedia untuk menyiapkan produk dan rekening, meskipun toko belum
+            aktif untuk pembeli.
+          </p>
+          {goLiveFor(shop).map((m) => (
+            <p key={m} className="border-b pb-3 text-sm text-sale">
+              {m}
+            </p>
+          ))}
+          <div className="flex flex-wrap gap-2">
+            <Button asChild>
+              <Link to="/seller/$section" params={{ section: "products" }}>
+                Upload produk pertama
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link to="/seller/$section" params={{ section: "finance" }}>
+                Siapkan rekening
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link to="/seller">Buka Seller Center</Link>
+            </Button>
+          </div>
+        </div>
+      )}
+      {step > 1 && step < 3 && (
+        <Button className="mt-6" variant="ghost" onClick={() => setStep((s) => s - 1)}>
+          Kembali
+        </Button>
+      )}
+      <p className="mt-8 text-xs text-muted-foreground">
+        Mode prototipe · Tidak ada akun atau email sungguhan.
+      </p>
+    </main>
+  );
 }
