@@ -68,6 +68,9 @@ export function Status({ children }: { children: string }) {
     "Ditangguhkan",
     "Sengketa",
     "Pengembalian",
+    "Nonaktif",
+    "Berakhir",
+    "Kuota habis",
   ].includes(children);
   return (
     <span

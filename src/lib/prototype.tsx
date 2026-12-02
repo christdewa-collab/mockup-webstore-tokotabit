@@ -15,6 +15,7 @@ import {
   SAMPLE_ORDERS,
   SAMPLE_RETURNS,
   SAMPLE_SHOPS,
+  SAMPLE_VOUCHERS,
   type Account,
   type CatalogItem,
   type Mutation,
@@ -27,7 +28,14 @@ import { getProduct } from "./store-data";
 import { PRODUCT_IMAGES } from "./store-presentation";
 import { useBuyerAccounts } from "./buyer-accounts";
 import { allocateProductStock, planWarehouses, type Warehouse } from "./warehouses";
-import { allocatePayment } from "./workflow";
+import { allocatePayment, orderSettlement } from "./workflow";
+import {
+  normalizeVoucherCode,
+  quoteVoucher,
+  validateVoucherInput,
+  type Voucher,
+  type VoucherLine,
+} from "./vouchers";
 import { containsPhone } from "./commerce";
 import { catalogSchema } from "./product-import";
 import {
@@ -42,8 +50,6 @@ import {
   orderDeadlineAction,
   preorderLate,
   profileMissing,
-  sellerEarning,
-  refundSellerDeduction,
   returnResponseExpired,
   validateQuantity,
   validateRefund,
@@ -68,6 +74,21 @@ import {
 
 export const orderSubtotal = (o: Order) =>
   (o.unitPrice ?? getProduct(o.productId)?.price ?? 0) * o.qty;
+/** Goods value the buyer paid after the seller voucher: the Tabyte fee basis and the refund cap. */
+export const orderGoodsPaid = (o: Order) =>
+  Math.max(0, orderSubtotal(o) - (o.voucherDiscount ?? 0));
+/** Seller payout for an order, optionally after a goods refund. */
+export const orderEarning = (o: Order, refund = 0) =>
+  orderSettlement({
+    goods: orderSubtotal(o),
+    sellerDiscount: o.voucherDiscount ?? 0,
+    shippingDiscount: o.shippingDiscount ?? 0,
+    refund,
+    pickup: isPickupOrder(o),
+  }).net;
+/** An invoice uses a voucher unless it was cancelled before payment. */
+const redeems = (o: Order, voucherId: string) =>
+  o.voucherId === voucherId && !(o.status === "Dibatalkan" && !o.paidAt);
 /** Synchronous current-state reads make mutually exclusive actions safe even before React rerenders. */
 function useCurrentState<T>(initial: T) {
   const [value, setValue] = useState(initial);
@@ -117,9 +138,10 @@ function usePrototypeState() {
     updateBuyerProfile,
     changeBuyerPassword,
   } = useBuyerAccounts(activeShopId);
-  const [collections, setCollections] = useState<
+  const [collections, setCollections, collectionsRef] = useCurrentState<
     { id: string; shopId: string; name: string; productIds: string[] }[]
   >([]);
+  const [vouchers, setVouchers, vouchersRef] = useCurrentState<Voucher[]>(SAMPLE_VOUCHERS);
   const [messages, setMessages] = useState<
     { id: string; shopId: string; buyerKey: string; text: string; from: "seller" | "buyer" }[]
   >([]);
@@ -210,7 +232,7 @@ function usePrototypeState() {
           "Pengembalian",
         ].includes(o.status),
     )
-    .reduce((a, o) => a + sellerEarning(orderSubtotal(o), isPickupOrder(o)), 0);
+    .reduce((a, o) => a + orderEarning(o), 0);
   const locked = myWithdrawals
     .filter((w) => w.status === "Diajukan")
     .reduce((a, w) => a + w.amount, 0);
@@ -323,8 +345,8 @@ function usePrototypeState() {
       mutate({
         shopId: o.shopId ?? DEFAULT_SHOP_ID,
         type: "Penjualan",
-        amount: sellerEarning(orderSubtotal(o), isPickupOrder(o)),
-        note: `${o.id}${isPickupOrder(o) ? " · pickup tanpa fee" : " · subtotal − fee 5%"}`,
+        amount: orderEarning(o),
+        note: `${o.id}${isPickupOrder(o) ? " · pickup tanpa fee" : o.voucherId ? ` · (subtotal − voucher ${o.voucherCode}) − fee 5%` : " · subtotal − fee 5%"}`,
       });
     if (to === "Dibatalkan") {
       if (o.reservation && o.warehouseId)
@@ -406,7 +428,7 @@ function usePrototypeState() {
       return false;
     if (action === "kirim-balik" && !extra.tracking?.trim()) return false;
     if (action === "setujui" && !extra.returnShippingPayer) return false;
-    const sub = orderSubtotal(o);
+    const sub = orderGoodsPaid(o);
     const refund = extra.refund ?? r.refund ?? sub;
     if (to === "Direfund" && validateRefund(refund, sub, extra.decision ?? r.decision ?? ""))
       return false;
@@ -419,8 +441,8 @@ function usePrototypeState() {
       ),
     );
     if (to === "Direfund") {
-      const deduction = refundSellerDeduction(refund, sub, isPickupOrder(o));
-      const keep = sellerEarning(sub, isPickupOrder(o)) - deduction;
+      const keep = orderEarning(o, refund);
+      const deduction = orderEarning(o) - keep;
       refundBuyer(o, refund);
       if (o.credited)
         mutate({
@@ -452,7 +474,7 @@ function usePrototypeState() {
       mutate({
         shopId: o.shopId ?? DEFAULT_SHOP_ID,
         type: "Penjualan",
-        amount: sellerEarning(sub, isPickupOrder(o)),
+        amount: orderEarning(o),
         note: `${o.id} · retur ditolak`,
       });
     }
@@ -524,7 +546,77 @@ function usePrototypeState() {
     );
     return null;
   };
-  const placeOrders = (items: Omit<Order, "id" | "status" | "tracking" | "paidAt">[]) => {
+  const myVouchers = vouchers.filter((v) => v.shopId === activeShopId);
+  const voucherUsage = (voucherId: string, buyerKey = "") => {
+    const used = ordersRef.current.filter((o) => redeems(o, voucherId));
+    const invoices = (rows: Order[]) => new Set(rows.map((o) => o.invoiceId ?? o.id)).size;
+    return {
+      total: invoices(used),
+      byBuyer: buyerKey ? invoices(used.filter((o) => orderBuyerKey(o) === buyerKey)) : 0,
+    };
+  };
+  const saveVoucher = (input: Voucher) => {
+    if (input.shopId !== activeShopId) return "Voucher harus milik toko ini.";
+    const current = vouchersRef.current.find((v) => v.id === input.id);
+    if (current && current.shopId !== activeShopId) return "Voucher bukan milik toko ini.";
+    const next: Voucher = {
+      ...input,
+      name: input.name.trim(),
+      code: normalizeVoucherCode(input.code),
+      showAtCheckout: input.singleUse ? false : input.showAtCheckout,
+      targetIds: input.scope === "semua" ? [] : input.targetIds,
+    };
+    const error = validateVoucherInput(
+      next,
+      vouchersRef.current
+        .filter((v) => v.shopId === activeShopId && v.id !== next.id)
+        .map((v) => v.code),
+    );
+    if (error) return error;
+    if (current && voucherUsage(current.id).total > next.quota)
+      return "Kuota tidak boleh lebih kecil dari voucher yang sudah dipakai.";
+    setVouchers((vs) => (current ? vs.map((v) => (v.id === next.id ? next : v)) : [next, ...vs]));
+    log(`Voucher ${next.code} ${current ? "diperbarui" : "dibuat"}`);
+    return null;
+  };
+  const setVoucherActive = (id: string, active: boolean) =>
+    setVouchers((vs) =>
+      vs.map((v) => (v.id === id && v.shopId === activeShopId ? { ...v, active } : v)),
+    );
+  const voucherLines = (lines: { productId: string; qty: number; unitPrice: number }[]) =>
+    lines.map((l): VoucherLine => ({
+      productId: l.productId,
+      category: catalogRef.current.find((p) => p.id === l.productId)?.category ?? "",
+      collectionIds: collectionsRef.current
+        .filter((c) => c.shopId === activeShopId && c.productIds.includes(l.productId))
+        .map((c) => c.id),
+      goods: l.unitPrice * l.qty,
+    }));
+  /** Same quote for the checkout preview and for order creation. */
+  const quoteShopVoucher = (
+    code: string,
+    lines: { productId: string; qty: number; unitPrice: number }[],
+    shipping: number,
+    buyerKey: string,
+  ) => {
+    const v = vouchersRef.current.find(
+      (x) => x.shopId === activeShopId && x.code === normalizeVoucherCode(code),
+    );
+    if (!v) return { voucher: null, quote: { error: "Kode voucher tidak ditemukan di toko ini." } };
+    return {
+      voucher: v,
+      quote: quoteVoucher(v, {
+        lines: voucherLines(lines),
+        shipping,
+        today: clock().slice(0, 10),
+        usage: voucherUsage(v.id, buyerKey),
+      }),
+    };
+  };
+  const placeOrders = (
+    items: Omit<Order, "id" | "status" | "tracking" | "paidAt">[],
+    voucherCode = "",
+  ) => {
     const account = currentBuyer();
     if (
       !canBuyerCheckout(account) ||
@@ -536,8 +628,7 @@ function usePrototypeState() {
           !buyerMatchesOrder(account, i) ||
           !i.buyer.trim() ||
           !Number.isFinite(i.totalPaid ?? 0) ||
-          (i.totalPaid ?? 0) <
-            orderSubtotal({ ...i, id: "", status: "Belum bayar", paidAt: "", tracking: "" }),
+          (i.totalPaid ?? 0) < 0,
       )
     )
       return null;
@@ -594,14 +685,40 @@ function usePrototypeState() {
           : [];
       }),
     );
+    const priced = parts.map((o) => ({
+      productId: o.productId,
+      qty: o.qty,
+      unitPrice: o.unitPrice ?? catalogRef.current.find((p) => p.id === o.productId)?.price ?? 0,
+    }));
+    const goods = priced.reduce((n, l) => n + l.unitPrice * l.qty, 0);
+    const shippingTotal = Array.from(
+      new Map(parts.map((o) => [o.shipmentId, o.shippingCost ?? 0])).values(),
+    ).reduce((n, c) => n + c, 0);
+    const code = voucherCode.trim();
+    const buyerKey = items[0] ? orderBuyerKey(items[0]) : "";
+    const applied = code ? quoteShopVoucher(code, priced, shippingTotal, buyerKey) : null;
+    if (applied && (applied.quote.error !== null || !applied.voucher)) return null;
+    const quote = applied?.quote.error === null ? applied.quote : null;
+    const paid = items.reduce((n, o) => n + (o.totalPaid ?? 0), 0);
+    if (paid < goods - (quote?.productDiscount ?? 0)) return null;
     const amounts = allocatePayment(
-      items.reduce((n, o) => n + (o.totalPaid ?? 0), 0),
-      parts.map((o) =>
-        orderSubtotal({ ...o, id: "", status: "Belum bayar", tracking: "", paidAt: "" }),
+      paid,
+      priced.map((l, index) =>
+        Math.max(1, l.unitPrice * l.qty - (quote?.lineDiscounts[index] ?? 0)),
       ),
     );
+    const voucherFields = (index: number) =>
+      applied?.voucher && quote
+        ? {
+            voucherId: applied.voucher.id,
+            voucherCode: applied.voucher.code,
+            voucherDiscount: quote.lineDiscounts[index] ?? 0,
+            shippingDiscount: quote.lineShippingDiscounts[index] ?? 0,
+          }
+        : {};
     const created = parts.map((o, index) => ({
       ...o,
+      ...voucherFields(index),
       totalPaid: amounts[index] ?? 0,
       shopId: activeShopId,
       id: `TB-${ids.current++}`,
@@ -634,6 +751,7 @@ function usePrototypeState() {
       })),
     );
     created.forEach((o) => log(`${o.id}: dibuat · stok direservasi · batas pembayaran simulasi`));
+    if (applied?.voucher) log(`${invoiceId}: voucher ${applied.voucher.code} dipakai`);
     return created.map((o) => o.id);
   };
 
@@ -1014,6 +1132,12 @@ function usePrototypeState() {
     submitWithdrawal,
     finishWithdrawal,
     placeOrders,
+    vouchers,
+    myVouchers,
+    saveVoucher,
+    setVoucherActive,
+    voucherUsage,
+    quoteShopVoucher,
     buyer,
     setBuyer,
     signupBuyer,

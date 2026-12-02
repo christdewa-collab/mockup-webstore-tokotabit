@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Status } from "@/components/portal/shared";
 import { ProductTile } from "./parts";
-import { usePrototype, orderSubtotal } from "@/lib/prototype";
+import { usePrototype, orderSubtotal, orderGoodsPaid } from "@/lib/prototype";
 import { rp } from "@/lib/store-data";
 import {
   BUYER_ORDER_TABS,
@@ -90,7 +90,7 @@ export function BuyerOrderList({
                     const ret = returns.find((r) => r.orderId === o.id);
                     const refund =
                       ret?.status === "Direfund"
-                        ? (ret.refund ?? orderSubtotal(o))
+                        ? (ret.refund ?? orderGoodsPaid(o))
                         : o.status === "Dibatalkan" && o.paidAt
                           ? (o.totalPaid ?? orderSubtotal(o))
                           : 0;

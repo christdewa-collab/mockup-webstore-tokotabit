@@ -61,3 +61,4 @@ use the editor.
 - Snapshot bank/legal data and lifecycle times on withdrawals so later account/profile edits cannot rewrite payout history.
 - Route both chat directions through the shared contact guard and buyer-phone reveals through Webmaster-approved, active-order-only requests; production needs authenticated server enforcement, not frontend masking alone.
 - Keep image/text shop branding in the shared profile state and header, and validate the selected mode in profileMissing, so identity edits and onboarding requirements stay aligned.
+- Payout via `orderSettlement` (fee excludes seller voucher, ongkir); vouchers redeem only in `placeOrders`, usage from orders.

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { usePrototype, orderSubtotal } from "@/lib/prototype";
+import { usePrototype, orderSubtotal, orderGoodsPaid } from "@/lib/prototype";
 import { rp } from "@/lib/store-data";
 import {
   addDays,
@@ -134,6 +134,15 @@ function BuyerOrders() {
               )}
               <p className="text-sm">
                 Total barang <b>{rp(orderSubtotal(order))}</b>
+                {!!order.voucherId && (
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    Voucher toko {order.voucherCode}
+                    {order.voucherDiscount ? ` · potongan −${rp(order.voucherDiscount)}` : ""}
+                    {order.shippingDiscount
+                      ? ` · potongan ongkir −${rp(order.shippingDiscount)}`
+                      : ""}
+                  </span>
+                )}
                 {order.totalPaid !== undefined && (
                   <span className="mt-1 block text-xs text-muted-foreground">
                     Total pembayaran {rp(order.totalPaid)}
@@ -414,8 +423,8 @@ function BuyerOrders() {
                   <p className="text-sm">{ret.reason}</p>
                   {ret.status === "Direfund" && (
                     <p className="text-sm font-medium text-success">
-                      Refund {rp(ret.refund ?? orderSubtotal(order))} melalui metode pembayaran asal
-                      (simulasi).
+                      Refund {rp(ret.refund ?? orderGoodsPaid(order))} melalui metode pembayaran
+                      asal (simulasi).
                     </p>
                   )}
                   <DocumentPreview

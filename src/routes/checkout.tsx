@@ -1,12 +1,13 @@
 import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { ChevronLeft, Truck, QrCode, Landmark, CheckCircle2 } from "lucide-react";
+import { ChevronLeft, Truck, QrCode, Landmark, CheckCircle2, TicketPercent, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCart } from "@/lib/cart";
 import { usePrototype } from "@/lib/prototype";
 import { rp } from "@/lib/store-data";
 import { COURIER_QUOTES, DEFAULT_ITEM_WEIGHT_KG } from "@/lib/prototype-data";
+import { voucherSummary } from "@/lib/vouchers";
 import {
   PAYMENT_METHODS,
   checkoutTotal,
@@ -39,7 +40,20 @@ export const Route = createFileRoute("/checkout")({
 
 function Checkout() {
   const { lines, total } = useCart();
-  const { placeOrders, orders, buyer, shop, addresses, planShipping } = usePrototype();
+  const {
+    placeOrders,
+    orders,
+    buyer,
+    shop,
+    addresses,
+    planShipping,
+    myVouchers,
+    quoteShopVoucher,
+    clock,
+  } = usePrototype();
+  const [voucherInput, setVoucherInput] = useState("");
+  const [voucherCode, setVoucherCode] = useState("");
+  const [voucherError, setVoucherError] = useState("");
   const delivery = "kurir" as const;
   const primaryAddress = addresses.find((a) => a.primary);
   const [courier, setCourier] = useState<string | null>(null);
@@ -70,12 +84,42 @@ function Checkout() {
     (n, p) => n + (parcelQuote(p.warehouse.id)?.perKg ?? 0) * p.weightKg,
     0,
   );
-  const sum = checkoutTotal({ subtotal: total, shipping, method });
   const shippingKnown =
     !shippingPlan.error &&
     shippingPlan.parcels.length > 0 &&
     shippingPlan.parcels.every((p) => !!parcelQuote(p.warehouse.id)) &&
     !!form.address.trim();
+  const buyerKey = orderBuyerKey({ buyer: buyer?.name ?? "", buyerPhone: buyer?.phone ?? "" });
+  const pricedLines = lines.map((l) => ({
+    productId: l.id,
+    qty: l.qty,
+    unitPrice: l.product.price,
+  }));
+  const tryVoucher = (code: string) =>
+    quoteShopVoucher(code, pricedLines, shippingKnown ? shipping : 0, buyerKey);
+  const applied = voucherCode ? tryVoucher(voucherCode) : null;
+  const voucherQuote = applied?.quote.error === null ? applied.quote : null;
+  const productDiscount = voucherQuote?.productDiscount ?? 0;
+  const shippingDiscount = voucherQuote?.shippingDiscount ?? 0;
+  const sum = checkoutTotal({
+    subtotal: total - productDiscount,
+    shipping: shipping - shippingDiscount,
+    method,
+  });
+  const today = clock().slice(0, 10);
+  const listed = myVouchers.filter(
+    (v) => v.active && v.showAtCheckout && v.startDate <= today && v.endDate >= today,
+  );
+  const applyVoucher = (code: string) => {
+    const result = tryVoucher(code);
+    if (result.quote.error !== null) {
+      setVoucherError(result.quote.error);
+      return;
+    }
+    setVoucherError("");
+    setVoucherCode(result.voucher?.code ?? "");
+    setVoucherInput("");
+  };
 
   if (!canBuyerCheckout(buyer))
     return <Navigate to="/masuk" search={{ redirect: "/checkout" }} replace />;
@@ -155,8 +199,14 @@ function Checkout() {
     const deadline = new Date(Date.now() + 86400000).toISOString(); // Prototype only; live expiry must come from Midtrans.
     const allocated = allocatePayment(
       sum.total,
-      lines.map((l) => l.qty * l.product.price),
+      lines.map((l, index) =>
+        Math.max(1, l.qty * l.product.price - (voucherQuote?.lineDiscounts[index] ?? 0)),
+      ),
     );
+    if (voucherCode && applied?.quote.error) {
+      setError(applied.quote.error);
+      return;
+    }
     const ids = placeOrders(
       lines.map((l, index) => ({
         buyer: identity.name,
@@ -185,6 +235,7 @@ function Checkout() {
         ),
         payDeadline: deadline,
       })),
+      voucherCode,
     );
     if (!ids) {
       setError("Stok, produk, varian, atau toko tidak lagi tersedia. Periksa keranjang.");
@@ -413,11 +464,89 @@ function Checkout() {
             <span>{rp(l.qty * l.product.price)}</span>
           </div>
         ))}
+        <section className="space-y-2 border-t pt-3" aria-label="Voucher toko">
+          <h3 className="flex items-center gap-2 text-sm font-semibold">
+            <TicketPercent className="h-4 w-4 text-primary" />
+            Voucher toko
+          </h3>
+          {voucherCode && applied?.voucher ? (
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-md border border-primary bg-brand-surface p-3 text-xs">
+              <div className="min-w-0">
+                <p className="font-semibold">{applied.voucher.code}</p>
+                <p>{voucherSummary(applied.voucher)}</p>
+                {applied.quote.error && <p className="mt-1 text-sale">{applied.quote.error}</p>}
+                {applied.voucher.kind === "ongkir" && !shippingKnown && (
+                  <p className="mt-1 text-muted-foreground">
+                    Potongan muncul setelah kurir dipilih.
+                  </p>
+                )}
+              </div>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-7 w-7 shrink-0"
+                aria-label="Lepas voucher"
+                onClick={() => setVoucherCode("")}
+              >
+                <X />
+              </Button>
+            </div>
+          ) : (
+            <>
+              {listed.map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => applyVoucher(v.code)}
+                  className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-md border border-dashed border-primary/50 bg-card p-3 text-left text-xs hover:border-primary"
+                >
+                  <span className="min-w-0">
+                    <span className="block font-semibold">{voucherSummary(v)}</span>
+                    <span className="block text-muted-foreground">
+                      {v.minSpend ? `Min. belanja ${rp(v.minSpend)}` : "Tanpa minimal belanja"} ·
+                      s/d {v.endDate}
+                    </span>
+                  </span>
+                  <span className="shrink-0 font-semibold text-primary">Pakai</span>
+                </button>
+              ))}
+              <form
+                className="flex gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (voucherInput.trim()) applyVoucher(voucherInput);
+                }}
+              >
+                <Input
+                  aria-label="Kode voucher"
+                  placeholder="Masukkan kode voucher"
+                  value={voucherInput}
+                  onChange={(e) => setVoucherInput(e.target.value)}
+                  maxLength={20}
+                />
+                <Button type="submit" variant="outline">
+                  Pakai
+                </Button>
+              </form>
+            </>
+          )}
+          {voucherError && (
+            <p role="alert" className="text-xs text-sale">
+              {voucherError}
+            </p>
+          )}
+        </section>
         <div className="space-y-2 border-t pt-3 text-sm">
           <div className="flex justify-between">
             <span>Subtotal</span>
-            <span>{rp(sum.subtotal)}</span>
+            <span>{rp(total)}</span>
           </div>
+          {productDiscount > 0 && (
+            <div className="flex justify-between text-sale">
+              <span>Voucher toko</span>
+              <span>−{rp(productDiscount)}</span>
+            </div>
+          )}
           <div className="flex justify-between">
             <span>Ongkir</span>
             <span>
@@ -428,6 +557,12 @@ function Checkout() {
               )}
             </span>
           </div>
+          {shippingDiscount > 0 && shippingKnown && (
+            <div className="flex justify-between text-sale">
+              <span>Potongan ongkir</span>
+              <span>−{rp(shippingDiscount)}</span>
+            </div>
+          )}
           <div className="flex justify-between">
             <span>Biaya layanan</span>
             <span>{rp(sum.serviceFee)}</span>

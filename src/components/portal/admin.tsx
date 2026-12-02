@@ -23,7 +23,7 @@ import { usePrototype } from "@/lib/prototype";
 import { formatDate } from "@/lib/commerce";
 import { rp } from "@/lib/store-data";
 import type { Shop } from "@/lib/prototype-data";
-import { orderSubtotal } from "@/lib/prototype";
+import { orderSubtotal, orderGoodsPaid } from "@/lib/prototype";
 import {
   REQUIRED_DOCS,
   maskNpwp,
@@ -1048,7 +1048,7 @@ function Disputes() {
                   const decision = String(d.get("decision"));
                   const note = String(d.get("reason")).trim();
                   if (!note) return;
-                  const sub = orderSubtotal(o);
+                  const sub = orderGoodsPaid(o);
                   if (decision === "tolak")
                     advanceReturn(r.id, "putuskan-tolak", { decision: `Ditolak: ${note}` });
                   else {
@@ -1075,7 +1075,7 @@ function Disputes() {
                   </select>
                 </Field>
                 <Field label="Jumlah refund sebagian (Rp)">
-                  <Input name="amount" type="number" min="1" max={orderSubtotal(o)} />
+                  <Input name="amount" type="number" min="1" max={orderGoodsPaid(o)} />
                 </Field>
                 <Reason />
                 <Button type="submit">Simpan keputusan</Button>

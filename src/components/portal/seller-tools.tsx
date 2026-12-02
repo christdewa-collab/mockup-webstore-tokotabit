@@ -267,6 +267,9 @@ export function SellerReports() {
                   produk: myCatalog.find((p) => p.id === o.productId)?.name ?? o.productId,
                   jumlah: o.qty,
                   gross_barang: report.rows.find((r) => r.order.id === o.id)?.gross ?? 0,
+                  voucher_toko: report.rows.find((r) => r.order.id === o.id)?.voucher ?? 0,
+                  voucher_ongkir:
+                    report.rows.find((r) => r.order.id === o.id)?.shippingVoucher ?? 0,
                   refund_barang: report.rows.find((r) => r.order.id === o.id)?.refund ?? 0,
                   fee_platform: report.rows.find((r) => r.order.id === o.id)?.fee ?? 0,
                   net_penjualan: report.rows.find((r) => r.order.id === o.id)?.net ?? 0,
@@ -291,7 +294,7 @@ export function SellerReports() {
         <Stat
           label="Net Penjualan"
           value={rp(report.net)}
-          note="Gross − refund barang − fee platform"
+          note="Gross − voucher toko − refund barang − fee 5% (dari harga setelah voucher)"
         />
         <Stat
           label="Jumlah Pesanan"
@@ -333,12 +336,13 @@ export function SellerReports() {
         </select>
       </Field>
       <div className="overflow-x-auto border-y bg-background">
-        <table className="min-w-[580px]">
+        <table className="min-w-[660px]">
           <thead>
             <tr>
               <th>Pesanan</th>
               <th>Produk</th>
               <th>Gross</th>
+              <th>Voucher</th>
               <th>Refund</th>
               <th>Fee</th>
               <th>Net</th>
@@ -351,6 +355,12 @@ export function SellerReports() {
                 <td>{o.id}</td>
                 <td>{myCatalog.find((p) => p.id === o.productId)?.name}</td>
                 <td>{rp(report.rows.find((r) => r.order.id === o.id)?.gross ?? 0)}</td>
+                <td>
+                  {rp(
+                    (report.rows.find((r) => r.order.id === o.id)?.voucher ?? 0) +
+                      (report.rows.find((r) => r.order.id === o.id)?.shippingVoucher ?? 0),
+                  )}
+                </td>
                 <td>{rp(report.rows.find((r) => r.order.id === o.id)?.refund ?? 0)}</td>
                 <td>{rp(report.rows.find((r) => r.order.id === o.id)?.fee ?? 0)}</td>
                 <td>{rp(report.rows.find((r) => r.order.id === o.id)?.net ?? 0)}</td>

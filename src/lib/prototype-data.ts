@@ -7,7 +7,13 @@ import type {
   ReturnStatus,
   ShopStatus,
 } from "./workflow";
-import { SERVICE_FEE, type ReturnShippingPayer, type PaymentMethod } from "./workflow";
+import {
+  DEFAULT_SHOP_ID,
+  SERVICE_FEE,
+  type ReturnShippingPayer,
+  type PaymentMethod,
+} from "./workflow";
+import type { Voucher } from "./vouchers";
 
 export type Attachment = { name: string; url: string; type: string };
 export type CatalogItem = Product & {
@@ -63,6 +69,11 @@ export type Order = {
   delivery?: "kurir" | "pickup";
   recipient?: { name: string; phone: string; address: string };
   paymentMethod?: PaymentMethod;
+  /** Seller voucher redeemed on this order's invoice, with this line's allocated shares. */
+  voucherId?: string;
+  voucherCode?: string;
+  voucherDiscount?: number;
+  shippingDiscount?: number;
   history?: { status: OrderStatus; at: string }[];
   refundPayment?: {
     amount: number;
@@ -381,6 +392,46 @@ export const SAMPLE_ACCOUNTS: Account[] = [
 export const SAMPLE_MUTATIONS: Mutation[] = [
   { id: "MT-1", type: "Penjualan", amount: 365000, note: "Pesanan selesai bulan ini" },
 ];
+export const SAMPLE_VOUCHERS: Voucher[] = [
+  {
+    id: "VC-HEMAT10",
+    shopId: DEFAULT_SHOP_ID,
+    name: "Hemat 10% semua produk",
+    code: "HEMAT10",
+    kind: "persen",
+    value: 10,
+    maxDiscount: 50000,
+    minSpend: 200000,
+    scope: "semua",
+    targetIds: [],
+    startDate: "2026-01-01",
+    endDate: "2027-12-31",
+    quota: 500,
+    singleUse: false,
+    onePerBuyer: true,
+    showAtCheckout: true,
+    active: true,
+  },
+  {
+    id: "VC-ONGKIR",
+    shopId: DEFAULT_SHOP_ID,
+    name: "Potongan ongkir perkakas",
+    code: "ONGKIR20",
+    kind: "ongkir",
+    value: 0,
+    maxDiscount: 20000,
+    minSpend: 100000,
+    scope: "kategori",
+    targetIds: ["perkakas", "listrik"],
+    startDate: "2026-01-01",
+    endDate: "2027-12-31",
+    quota: 200,
+    singleUse: false,
+    onePerBuyer: false,
+    showAtCheckout: true,
+    active: true,
+  },
+];
 export const SAMPLE_CATALOG: CatalogItem[] = PRODUCTS.map((p) => ({ ...p, status: "Live" }));
 /** Shipping is quoted by courier API from district + weight; never assumed. Buyer pays a Rp1.000 service fee. */
 export const calculateCartQuote = (itemsTotal: number) => ({
@@ -397,6 +448,7 @@ export const sellerSections = [
   { id: "chat", label: "Chat" },
   { id: "decoration", label: "Dekorasi" },
   { id: "collections", label: "Etalase" },
+  { id: "vouchers", label: "Voucher" },
   { id: "customers", label: "Customers", soon: true },
   { id: "reports", label: "Laporan" },
   { id: "finance", label: "Saldo" },

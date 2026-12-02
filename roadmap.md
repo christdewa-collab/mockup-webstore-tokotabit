@@ -68,3 +68,8 @@
 
 - [x] Seller "Ajukan Buka Nomor HP" with shipping reason → Webmaster approve/reject; number visible only while the order is active.
 - [x] Product form stock: single field for one active warehouse, per-warehouse allocation with total for several; catalog shows active-warehouse total; Gudang menu for stock opname.
+
+## Shop vouchers and fee basis
+- [x] Fee 5% from harga jual minus seller voucher, excluding ongkir; seller ongkir voucher deducted from payout; refunds capped at goods paid.
+- [x] Seller Center Voucher: percent (with max), nominal, ongkir (with max), minimal belanja, all/products/categories/etalase, period, quota, single-use unique code, one per buyer, active toggle.
+- [x] Checkout voucher list and code entry; seller order detail, buyer order detail and reports show voucher and fee basis.

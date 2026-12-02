@@ -195,6 +195,35 @@ export const refundSellerDeduction = (refund: number, subtotal: number, pickup: 
     ? 0
     : Math.round(sellerEarning(subtotal, pickup) * Math.min(1, Math.max(0, refund) / subtotal));
 
+/**
+ * Tabyte fee basis (Shopee-style): harga jual × qty minus diskon/voucher ditanggung seller.
+ * Never harga coret or the buyer's total; ongkir, biaya layanan and biaya pembayaran are excluded.
+ */
+export const platformFeeBasis = (goods: number, sellerDiscount = 0) =>
+  Math.max(0, goods - Math.max(0, sellerDiscount));
+/** Seller payout for one order line; a seller-funded ongkir voucher is paid from the payout. */
+export function orderSettlement(i: {
+  goods: number;
+  sellerDiscount?: number;
+  shippingDiscount?: number;
+  refund?: number;
+  pickup: boolean;
+}) {
+  const basis = platformFeeBasis(i.goods, i.sellerDiscount ?? 0);
+  const shippingDiscount = Math.max(0, i.shippingDiscount ?? 0);
+  const refund = Math.min(basis, Math.max(0, i.refund ?? 0));
+  const earning = sellerEarning(basis, i.pickup) - shippingDiscount;
+  const net = earning - refundSellerDeduction(refund, basis, i.pickup);
+  return {
+    basis,
+    refund,
+    shippingDiscount,
+    earning,
+    net,
+    fee: basis - shippingDiscount - refund - net,
+  };
+}
+
 /** Checkout: buyer pays subtotal + ongkir + Rp1.000 service fee + payment-gateway fee. Pickup has no ongkir. */
 export type PaymentMethod = "qris" | "va-bca" | "va-mandiri" | "va-bni";
 export const PAYMENT_METHODS: Record<PaymentMethod, { label: string; rate: number; flat: number }> =

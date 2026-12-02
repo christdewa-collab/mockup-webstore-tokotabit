@@ -23,7 +23,7 @@ import { formatDate } from "@/lib/commerce";
 import { CATEGORIES, rp } from "@/lib/store-data";
 import { PRODUCT_IMAGES } from "@/lib/store-presentation";
 import type { CatalogItem, Order, Account, Attachment } from "@/lib/prototype-data";
-import { orderSubtotal } from "@/lib/prototype";
+import { orderSubtotal, orderGoodsPaid, orderEarning } from "@/lib/prototype";
 import {
   SELLER_PROCESS_DAYS,
   AUTO_COMPLETE_DAYS,
@@ -35,8 +35,6 @@ import {
   canAddAccount,
   canDeleteAccount,
   namesMatch,
-  sellerEarning,
-  refundSellerDeduction,
   isPickupOrder,
   validateWithdrawal,
   validateRefund,
@@ -63,6 +61,7 @@ import {
   SellerReports,
   SellerDomain,
 } from "./seller-tools";
+import { SellerVouchers } from "./vouchers";
 
 export function SellerPage({ section = "" }: { section?: string }) {
   const { activeShopId } = usePrototype();
@@ -87,6 +86,8 @@ export function SellerPage({ section = "" }: { section?: string }) {
           <SellerDecoration />
         ) : section === "collections" ? (
           <SellerCollections />
+        ) : section === "vouchers" ? (
+          <SellerVouchers />
         ) : section === "reports" ? (
           <SellerReports />
         ) : section === "domain" ? (
@@ -864,22 +865,37 @@ function Orders() {
                 <p>
                   {selected.qty} barang · {rp(orderSubtotal(selected))}
                 </p>
+                {!!selected.voucherId && (
+                  <div className="rounded-md border bg-brand-surface p-3 text-xs">
+                    <p className="font-semibold">Voucher toko {selected.voucherCode}</p>
+                    {!!selected.voucherDiscount && (
+                      <p className="mt-1">Potongan harga −{rp(selected.voucherDiscount)}</p>
+                    )}
+                    {!!selected.shippingDiscount && (
+                      <p className="mt-1">
+                        Potongan ongkir −{rp(selected.shippingDiscount)} (ditanggung toko)
+                      </p>
+                    )}
+                    <p className="mt-1">
+                      Dasar fee Tabyte {rp(orderGoodsPaid(selected))} (harga jual − voucher toko,
+                      tanpa ongkir)
+                    </p>
+                  </div>
+                )}
                 {selected.status !== "Dibatalkan" && (
                   <p className="text-xs text-muted-foreground">
                     Pendapatan toko{" "}
                     {rp(
-                      sellerEarning(orderSubtotal(selected), isPickupOrder(selected)) -
-                        (ret?.status === "Direfund"
-                          ? refundSellerDeduction(
-                              ret.refund ?? orderSubtotal(selected),
-                              orderSubtotal(selected),
-                              isPickupOrder(selected),
-                            )
-                          : 0),
+                      orderEarning(
+                        selected,
+                        ret?.status === "Direfund" ? (ret.refund ?? orderGoodsPaid(selected)) : 0,
+                      ),
                     )}{" "}
                     {isPickupOrder(selected)
                       ? "(pickup tanpa fee platform)"
-                      : "(subtotal − fee 5%)"}
+                      : selected.voucherId
+                        ? `(harga setelah voucher − fee 5%${selected.shippingDiscount ? " − potongan ongkir" : ""})`
+                        : "(subtotal − fee 5%)"}
                   </p>
                 )}
                 {selected.status === "Belum bayar" && (
@@ -1077,7 +1093,7 @@ function Orders() {
                         const d = new FormData(e.currentTarget);
                         const refund = Number(d.get("refund"));
                         const decision = String(d.get("reason"));
-                        const error = validateRefund(refund, orderSubtotal(selected), decision);
+                        const error = validateRefund(refund, orderGoodsPaid(selected), decision);
                         if (error) {
                           toast.error(error);
                           return;
@@ -1092,8 +1108,8 @@ function Orders() {
                           name="refund"
                           type="number"
                           min="1"
-                          max={orderSubtotal(selected)}
-                          defaultValue={orderSubtotal(selected)}
+                          max={orderGoodsPaid(selected)}
+                          defaultValue={orderGoodsPaid(selected)}
                           required
                         />
                       </Field>
