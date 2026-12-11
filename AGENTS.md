@@ -62,3 +62,9 @@ use the editor.
 - Route both chat directions through the shared contact guard and buyer-phone reveals through Webmaster-approved, active-order-only requests; production needs authenticated server enforcement, not frontend masking alone.
 - Keep image/text shop branding in the shared profile state and header, and validate the selected mode in profileMissing, so identity edits and onboarding requirements stay aligned.
 - Payout via `orderSettlement` (fee excludes seller voucher, ongkir); vouchers redeem only in `placeOrders`, usage from orders.
+- Resolve promo prices via the flash-period helpers and recheck checkout snapshots; expired prices must not persist.
+- Gate optional seller menus on Webmaster-set shop flags.
+- Guard reviews by owner/shop/status; aggregate verified purchases only.
+- Scope notifications/read state by shop to isolate activity.
+- Use region lookups plus coordinate validation; neither is a courier integration.
+- Keep buyer charges outside entity goods/tax references; never fabricate official tax.

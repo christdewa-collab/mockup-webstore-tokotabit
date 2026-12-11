@@ -10,6 +10,7 @@ export type DigitalInvoice = {
   goods: number;
   discount: number;
   total: number;
+  goodsAfterDiscount: number;
   refunded: number;
   sellerNet: number;
   paid: boolean;
@@ -30,6 +31,10 @@ export function buildDigitalInvoices(orders: Order[]): DigitalInvoice[] {
       orders: lines,
       goods: lines.reduce((n, o) => n + goodsOf(o), 0),
       discount: lines.reduce((n, o) => n + (o.voucherDiscount ?? 0), 0),
+      goodsAfterDiscount: lines.reduce(
+        (n, o) => n + Math.max(0, goodsOf(o) - (o.voucherDiscount ?? 0)),
+        0,
+      ),
       total: lines.reduce((n, o) => n + (o.totalPaid ?? goodsOf(o)), 0),
       refunded: lines.reduce((n, o) => n + (o.refundPayment?.amount ?? 0), 0),
       sellerNet: lines.reduce(

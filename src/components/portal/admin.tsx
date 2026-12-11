@@ -18,6 +18,7 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { usePrototype } from "@/lib/prototype";
 import { formatDate } from "@/lib/commerce";
@@ -355,6 +356,26 @@ function Shops({ review }: { review: boolean }) {
                   />
                 )}
               </div>
+              {!review && (
+                <label className="flex items-center justify-between gap-3 text-sm">
+                  <span>
+                    <span className="font-semibold">Akses menu Customers</span>
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      Menu Customers hanya muncul di Seller Center toko ini bila dibuka.
+                    </span>
+                  </span>
+                  <Switch
+                    aria-label="Akses menu Customers"
+                    checked={selected.customersEnabled ?? false}
+                    onCheckedChange={(v) =>
+                      update(
+                        { customersEnabled: v },
+                        `akses menu Customers ${v ? "dibuka" : "ditutup"}`,
+                      )
+                    }
+                  />
+                </label>
+              )}
               {!review && (
                 <details className="border-y py-3">
                   <summary className="cursor-pointer text-sm font-semibold">

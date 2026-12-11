@@ -11,6 +11,7 @@ import {
   X,
   Search,
 } from "lucide-react";
+import { DEFAULT_CATEGORIES, activeFlashSession } from "@/lib/storefront-settings";
 import coverBlue from "@/assets/cover-blue.jpg";
 
 import { Button } from "@/components/ui/button";
@@ -112,7 +113,7 @@ function Cover() {
       <div className="absolute inset-0 bg-cover-shade" />
       <div className="relative z-10 mx-auto flex h-full w-full max-w-7xl flex-col justify-center px-4 text-primary-foreground sm:px-6 lg:px-8">
         <span className="mb-3 w-fit rounded bg-sunny px-2 py-1 text-[10px] font-bold text-sunny-foreground sm:text-xs">
-          PILIHAN TOKO
+          {shop?.decoration?.coverEyebrow ?? "PILIHAN TOKO"}
         </span>
         <h1 className="max-w-[250px] break-words text-4xl font-extrabold leading-[1.02] sm:max-w-md sm:text-5xl lg:text-6xl">
           {shop?.name ?? "Toko Tabyte"}
@@ -235,17 +236,14 @@ function FeatureCard({
   );
 }
 
-function Countdown() {
-  const { shop } = usePrototype();
+function Countdown({ end }: { end: string }) {
   const [left, setLeft] = useState<number | null>(null);
   useEffect(() => {
-    const end = shop?.decoration?.flashEnd ? new Date(shop.decoration.flashEnd) : new Date();
-    if (!shop?.decoration?.flashEnd) end.setHours(Math.ceil((end.getHours() + 1) / 3) * 3, 0, 0, 0);
-    const tick = () => setLeft(Math.max(0, end.getTime() - Date.now()));
+    const tick = () => setLeft(Math.max(0, Date.parse(end) - Date.now()));
     tick();
     const timer = setInterval(tick, 1000);
     return () => clearInterval(timer);
-  }, [shop?.decoration?.flashEnd]);
+  }, [end]);
   const parts =
     left == null
       ? ["--", "--", "--"]
@@ -286,17 +284,8 @@ function Index() {
     const timer = setInterval(tick, 1000);
     return () => clearInterval(timer);
   }, []);
-  const activeFlash =
-    (!shop?.decoration?.flashStart ||
-      (time !== null && time >= Date.parse(shop.decoration.flashStart))) &&
-    (!shop?.decoration?.flashEnd || (time !== null && time < Date.parse(shop.decoration.flashEnd)));
-  const flash = myCatalog.filter(
-    (p) =>
-      p.status === "Live" &&
-      (shop?.decoration?.flashProductIds
-        ? shop.decoration.flashProductIds.includes(p.id)
-        : p.flash),
-  );
+  const activeFlash = time === null ? undefined : activeFlashSession(shop?.decoration, time);
+  const flash = myCatalog.filter((p) => p.status === "Live" && p.flash);
   const featured = shop?.decoration?.editorial ?? [
     { productId: "blender", tag: "Rumah pilihan", title: "Segar setiap hari." },
     { productId: "kipas", tag: "Rumah nyaman", title: "Angin segar setiap saat." },
@@ -309,19 +298,19 @@ function Index() {
       <Cover />
       <main className="mx-auto max-w-7xl px-4 pb-24 pt-5 sm:px-6 lg:px-8">
         <section id="kategori" aria-label="Kategori" className="border-b py-5">
-          <div className="grid grid-cols-3 gap-2 sm:gap-6">
-            {[
-              { id: "perkakas", label: "PERKAKAS", sub: "Alat kerja untuk hasil maksimal." },
-              { id: "elektronik", label: "ELEKTRONIK", sub: "Teknologi untuk hidup lebih baik." },
-              { id: "rumah", label: "RUMAH", sub: "Lengkapi rumah, lengkapi cerita." },
-            ]
-              .filter(
-                (c) => !shop?.decoration?.categories || shop.decoration.categories.includes(c.id),
-              )
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-6">
+            {(
+              shop?.decoration?.categoryCards ??
+              DEFAULT_CATEGORIES.map((c) => ({
+                ...c,
+                visible: !shop?.decoration?.categories || shop.decoration.categories.includes(c.id),
+              }))
+            )
+              .filter((c) => c.visible)
               .map((c) => (
                 <Link
                   to="/"
-                  search={{ category: c.id === "perkakas" ? "perkakas-pilihan" : c.id }}
+                  search={{ category: c.category }}
                   hash="semua"
                   key={c.id}
                   className="group flex min-w-0 flex-col items-center gap-2 border-r px-1 py-1 last:border-r-0 sm:flex-row sm:justify-between sm:px-4"
@@ -333,7 +322,7 @@ function Index() {
                     <p className="mt-1 hidden text-xs text-muted-foreground sm:block">{c.sub}</p>
                   </div>
                   <img
-                    src={CATEGORY_IMAGES[c.id]}
+                    src={c.image || CATEGORY_IMAGES[c.id]}
                     alt=""
                     width={400}
                     height={400}
@@ -348,12 +337,11 @@ function Index() {
           <section id="pilihan" aria-label="Pilihan editorial" className="border-b py-6">
             <div className="mb-5">
               <h2 className="text-3xl font-extrabold leading-tight text-brand-ink sm:text-4xl">
-                Barang bagus.
-                <br />
-                Harga bersahabat<span className="text-coral">.</span>
+                {shop?.decoration?.editorialHeading ?? "Barang bagus. Harga bersahabat."}
               </h2>
               <p className="mt-2 text-xs text-muted-foreground">
-                Kualitas pilihan untuk kebutuhan sehari-hari.
+                {shop?.decoration?.editorialDescription ??
+                  "Kualitas pilihan untuk kebutuhan sehari-hari."}
               </p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -368,14 +356,14 @@ function Index() {
             </div>
           </section>
         )}
-        {shop?.decoration?.showFlashSale !== false && activeFlash && flash.length > 0 && (
+        {activeFlash && flash.length > 0 && (
           <section id="flash-sale" className="border-b border-t-2 border-t-primary py-5">
             <div className="mb-4 flex items-center gap-3 sm:gap-4">
               <h2 className="flex shrink-0 items-center gap-1.5 font-display text-xl font-bold text-primary sm:text-2xl">
                 <Zap className="h-5 w-5 fill-coral text-coral sm:h-6 sm:w-6" />
                 Flash Sale
               </h2>
-              <Countdown />
+              <Countdown end={activeFlash.end} />
               <div className="ml-1 hidden h-1 flex-1 rounded-full bg-muted sm:block">
                 <div className="h-full w-2/3 rounded-full bg-sunny" />
               </div>
@@ -415,7 +403,9 @@ function Index() {
         <section id="semua" className="pt-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-display text-xl font-bold text-primary sm:text-2xl">
-              {search.q ? `Hasil untuk “${search.q}”` : "Semua produk"}
+              {search.q
+                ? `Hasil untuk “${search.q}”`
+                : (shop?.decoration?.catalogHeading ?? "Semua produk")}
             </h2>
             <Link
               to="/keranjang"
@@ -503,15 +493,19 @@ function Index() {
           )}
         </section>
         <div className="mt-8 grid grid-cols-3 border-y py-4">
-          {BENEFITS.map(({ icon: Icon, title, sub }) => (
+          {BENEFITS.map(({ icon: Icon, title: defaultTitle, sub: defaultSub }, i) => (
             <div
-              key={title}
+              key={i}
               className="flex min-w-0 flex-col items-center gap-2 border-r last:border-r-0 sm:flex-row sm:justify-center sm:gap-3"
             >
               <Icon className="h-6 w-6 text-primary" />
               <div className="text-center sm:text-left">
-                <p className="text-[10px] font-semibold sm:text-sm">{title}</p>
-                <p className="mt-1 hidden text-xs text-muted-foreground sm:block">{sub}</p>
+                <p className="text-[10px] font-semibold sm:text-sm">
+                  {shop?.decoration?.benefits?.[i]?.title ?? defaultTitle}
+                </p>
+                <p className="mt-1 hidden text-xs text-muted-foreground sm:block">
+                  {shop?.decoration?.benefits?.[i]?.sub ?? defaultSub}
+                </p>
               </div>
             </div>
           ))}

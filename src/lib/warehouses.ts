@@ -5,6 +5,11 @@ export type Warehouse = {
   address: string;
   city: string;
   phone: string;
+  province?: string;
+  district?: string;
+  village?: string;
+  latitude?: number;
+  longitude?: number;
   active: boolean;
   primary: boolean;
   stocks: Record<string, number>;
@@ -106,4 +111,15 @@ export function allocateProductStock(
       : w;
   });
   return { warehouses: next, total: activeStock(next, shopId, productId), error: null };
+}
+
+export function coordinateError(latitude: number, longitude: number): string | null {
+  return !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    latitude < -90 ||
+    latitude > 90 ||
+    longitude < -180 ||
+    longitude > 180
+    ? "Latitude harus -90 sampai 90 dan longitude -180 sampai 180."
+    : null;
 }

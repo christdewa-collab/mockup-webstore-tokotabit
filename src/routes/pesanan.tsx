@@ -41,7 +41,7 @@ function BuyerOrders() {
     advanceOrder,
     requestReturn,
     advanceReturn,
-    setOrders,
+    submitReview,
     clock,
     log,
     decideExtension,
@@ -312,15 +312,8 @@ function BuyerOrders() {
                     const d = new FormData(e.currentTarget);
                     const rating = Number(d.get("rating"));
                     const text = String(d.get("text")).trim();
-                    if (!text || rating < 1 || rating > 5) return;
-                    setOrders((os) =>
-                      os.map((o) =>
-                        o.id === order.id && canReviewOrder(o)
-                          ? { ...o, review: { rating, text } }
-                          : o,
-                      ),
-                    );
-                    log(`${order.id}: ulasan pembeli tersimpan`);
+                    const err = submitReview(order.id, rating, text);
+                    if (err) setError(err);
                   }}
                 >
                   <Field label="Rating">
@@ -336,7 +329,7 @@ function BuyerOrders() {
                     </select>
                   </Field>
                   <Field label="Ulasan">
-                    <Input name="text" required />
+                    <Input name="text" required maxLength={1000} />
                   </Field>
                   <Button type="submit">Kirim ulasan</Button>
                 </form>

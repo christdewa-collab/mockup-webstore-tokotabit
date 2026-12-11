@@ -81,3 +81,15 @@
 - [x] Webmaster-only dual-account configuration/approval; seller request only; approved product A/B assignment and one-payment entity invoice snapshots.
 - [x] Rule tests and end-to-end buyer/seller/Webmaster verification.
 - [ ] Live authentication, WA/email delivery, payment split and official tax issuance — external services not connected; this release remains the agreed prototype.
+
+## Editable storefront and seller additions
+- [x] Editable photographic categories, editorial cards and storefront section copy.
+- [x] Seller Flash Sale prices and scheduling, connected to catalog and checkout.
+- [x] Guarded completed-order reviews and product ratings/list.
+- [x] Cascading warehouse region selection and validated latitude/longitude.
+- [x] Shop-scoped seller notification bell and unread state.
+- [x] Separate courier funds from entity payouts and tax drafts; verify tests and buyer/seller flows.
+
+## Flash Sale periods and Customers access
+- [x] Flash Sale: clearable promo price, product dropdown, several non-overlapping periods; storefront follows the active period.
+- [x] Customers menu hidden in Seller Center unless Webmaster opens it per shop; opened menu lists paid customers with masked numbers.

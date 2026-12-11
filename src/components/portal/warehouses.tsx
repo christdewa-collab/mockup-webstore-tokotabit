@@ -1,3 +1,4 @@
+import { WarehouseAddress } from "./warehouse-address";
 import { useState } from "react";
 import { Plus, Pencil, Warehouse as WarehouseIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -49,7 +50,19 @@ export function Warehouses() {
             <p className="mt-3 text-sm">
               {w.address} · {w.city}
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">{w.phone}</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {[w.village, w.district, w.province].filter(Boolean).join(" · ")} · {w.phone}
+            </p>
+            {w.latitude !== undefined && w.longitude !== undefined && (
+              <a
+                className="mt-2 inline-block text-xs text-primary"
+                href={`https://www.google.com/maps?q=${w.latitude},${w.longitude}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Lihat lokasi · {w.latitude}, {w.longitude}
+              </a>
+            )}
             <div className="mt-4 overflow-x-auto">
               <table className="min-w-[380px]">
                 <thead>
@@ -89,6 +102,11 @@ export function Warehouses() {
                 name: String(d.get("name")).trim(),
                 address: String(d.get("address")).trim(),
                 city: String(d.get("city")).trim(),
+                province: String(d.get("province") ?? "").trim(),
+                district: String(d.get("district") ?? "").trim(),
+                village: String(d.get("village") ?? "").trim(),
+                latitude: Number(d.get("latitude")),
+                longitude: Number(d.get("longitude")),
                 phone: String(d.get("phone")).trim(),
                 active: d.get("active") === "on",
                 primary: d.get("primary") === "on",
@@ -107,13 +125,14 @@ export function Warehouses() {
             {[
               ["name", "Nama gudang", editing?.name ?? ""],
               ["address", "Alamat gudang", editing?.address ?? shop?.pickupAddress ?? ""],
-              ["city", "Kota asal", editing?.city ?? shop?.city ?? ""],
+
               ["phone", "Telepon gudang", editing?.phone ?? shop?.whatsapp ?? ""],
             ].map(([key, label, value]) => (
               <Field key={key} label={label ?? "Gudang"}>
                 <Input name={key} defaultValue={value} required />
               </Field>
             ))}
+            <WarehouseAddress key={editing?.id ?? "new"} warehouse={editing} />
             <div className="flex gap-4 text-sm">
               <label className="flex gap-2">
                 <input type="checkbox" name="active" defaultChecked={editing?.active ?? true} />
@@ -131,7 +150,8 @@ export function Warehouses() {
             <fieldset className="space-y-3 border-t pt-4">
               <legend className="font-bold text-sm">Stock opname gudang ini</legend>
               <p className="text-xs text-muted-foreground">
-                Sesuaikan jumlah fisik per produk. Stok baru juga bisa dialokasikan dari form produk.
+                Sesuaikan jumlah fisik per produk. Stok baru juga bisa dialokasikan dari form
+                produk.
               </p>
               {myCatalog.map((p) => (
                 <Field key={p.id} label={p.name}>

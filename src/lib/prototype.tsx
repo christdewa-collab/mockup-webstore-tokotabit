@@ -24,6 +24,8 @@ import {
   type Shop,
   type Withdrawal,
 } from "./prototype-data";
+import { effectiveCatalog, reviewBlocker } from "./storefront-settings";
+import { coordinateError } from "./warehouses";
 import { getProduct } from "./store-data";
 import { PRODUCT_IMAGES } from "./store-presentation";
 import { useBuyerAccounts } from "./buyer-accounts";
@@ -161,18 +163,63 @@ function usePrototypeState() {
   const [messages, setMessages] = useState<
     { id: string; shopId: string; buyerKey: string; text: string; from: "seller" | "buyer" }[]
   >([]);
+  const [notificationItems, setNotificationItems] = useState<
+    { id: string; shopId: string; text: string; at: string; read: boolean }[]
+  >([]);
+  const markNotificationsRead = (shopId: string) =>
+    setNotificationItems((ns) => ns.map((n) => (n.shopId === shopId ? { ...n, read: true } : n)));
   const [notifications, setNotifications] = useState<string[]>([]);
   const [audit, setAudit] = useState([
     "Toko Rumah Ceria mengajukan verifikasi usaha",
     "Pesanan TB-1026 dikirim melalui J&T Express",
   ]);
   const [now, setNow] = useState<string | null>(null);
+  const [wallTime, setWallTime] = useState<number | null>(null);
+  useEffect(() => {
+    const tick = () => setWallTime(Date.now());
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, []);
   const transitions = useRef(new Set<string>());
   const reminders = useRef(new Set<string>());
   const ids = useRef(1032);
   const attachments = useRef<string[]>([]);
   const log = (text: string) => setAudit((a) => [`${new Date().toISOString()} · ${text}`, ...a]);
-  const notify = (text: string) => setNotifications((n) => [text, ...n]);
+  const notify = (text: string) => {
+    setNotifications((n) => [text, ...n]);
+    const order = ordersRef.current.find((o) => text.includes(o.id));
+    const named = shopsRef.current.find(
+      (s) => text.includes(s.name) || text.startsWith(s.id + ":"),
+    );
+    setNotificationItems((ns) => [
+      {
+        id: crypto.randomUUID(),
+        shopId: order?.shopId ?? named?.id ?? activeShopId,
+        text,
+        at: new Date().toISOString(),
+        read: false,
+      },
+      ...ns,
+    ]);
+  };
+  const submitReview = (id: string, rating: number, text: string) => {
+    const order = ordersRef.current.find((o) => o.id === id);
+    const error = reviewBlocker(
+      order,
+      activeShopId,
+      !!order && buyerMatchesOrder(currentBuyer(), order),
+      rating,
+      text,
+    );
+    if (error) return error;
+    setOrders((os) =>
+      os.map((o) => (o.id === id ? { ...o, review: { rating, text: text.trim() } } : o)),
+    );
+    log(`${id}: ulasan pembeli tersimpan`);
+    notify(`${id}: ulasan produk baru`);
+    return null;
+  };
   const signupBuyer = async (input: Parameters<typeof registerBuyer>[0]) => {
     const error = await registerBuyer(input);
     if (!error) log("Pembeli: persetujuan privasi tercatat untuk akun simulasi");
@@ -225,7 +272,11 @@ function usePrototypeState() {
     return null;
   };
   const shop = shops.find((s) => s.id === activeShopId);
-  const myCatalog = catalog.filter((p) => belongsToShop(p, activeShopId));
+  const myCatalog = effectiveCatalog(
+    catalog.filter((p) => belongsToShop(p, activeShopId)),
+    shop,
+    now ? Date.parse(now) : (wallTime ?? 0),
+  );
   const myOrders = orders.filter((o) => belongsToShop(o, activeShopId));
   const myMutations = mutations.filter((m) => belongsToShop(m, activeShopId));
   const myWithdrawals = withdrawals.filter((w) =>
@@ -557,6 +608,10 @@ function usePrototypeState() {
     lines: { productId: string; qty: number; weightKg: number; index: number }[],
   ) => planWarehouses(warehousesRef.current, activeShopId, lines);
   const saveWarehouse = (input: Warehouse) => {
+    if (input.latitude !== undefined || input.longitude !== undefined) {
+      const error = coordinateError(input.latitude ?? NaN, input.longitude ?? NaN);
+      if (error) return error;
+    }
     if (
       input.shopId !== activeShopId ||
       !input.name.trim() ||
@@ -722,6 +777,19 @@ function usePrototypeState() {
         items.some((i) => orderBuyerKey(i) === orderBuyerKey(o)),
     );
     if (pending) return null;
+    const liveCatalog = effectiveCatalog(
+      catalogRef.current.filter((p) => belongsToShop(p, activeShopId)),
+      shopsRef.current.find((s) => s.id === activeShopId),
+      Date.parse(clock()),
+    );
+    if (
+      items.some(
+        (o) =>
+          o.unitPrice !== undefined &&
+          o.unitPrice !== liveCatalog.find((p) => p.id === o.productId)?.price,
+      )
+    )
+      return null;
     const plan = planShipping(
       items.map((o, index) => ({
         index,
@@ -1003,6 +1071,7 @@ function usePrototypeState() {
       ...rs,
     ]);
     log(`${s.name}: mengajukan dua rekening & pajak ke Webmaster`);
+    notify(`${s.name}: pengajuan dua rekening menunggu Webmaster`);
     return null;
   };
   const decideDualEntity = (
@@ -1041,6 +1110,7 @@ function usePrototypeState() {
         ),
       );
     log(`${r.shopId}: dua rekening ${approve ? "dibuka" : "ditolak"} · Webmaster`);
+    notify(`${r.shopId}: dua rekening ${approve ? "disetujui" : "ditolak"} Webmaster`);
     return null;
   };
 
@@ -1274,6 +1344,9 @@ function usePrototypeState() {
     audit,
     log,
     notifications,
+    notificationItems,
+    markNotificationsRead,
+    submitReview,
     notify,
     upload,
     available,

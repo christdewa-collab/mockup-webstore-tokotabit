@@ -68,8 +68,15 @@ function InvoicePage() {
         );
       line(`Subtotal barang: ${rp(invoice.goods)}`);
       line(`Voucher: -${rp(invoice.discount)}`);
-      line(`Ongkir & biaya teralokasi: ${rp(invoice.total - invoice.goods + invoice.discount)}`);
-      line(`Total invoice: ${rp(invoice.total)}`);
+      if (tax) {
+        line(`Nilai barang setelah voucher: ${rp(invoice.goodsAfterDiscount)}`);
+        line("Ongkir dibayarkan platform ke ekspedisi, bukan bagian penjualan entitas.");
+      } else {
+        line(
+          `Ongkir & biaya pembayaran teralokasi (bukan pendapatan entitas): ${rp(invoice.total - invoice.goodsAfterDiscount)}`,
+        );
+        line(`Total invoice: ${rp(invoice.total)}`);
+      }
       line(`Refund: ${rp(invoice.refunded)}`);
       if (tax)
         line(
@@ -156,7 +163,7 @@ function InvoicePage() {
           <dd>−{rp(invoice.discount)}</dd>
         </div>
         <div className="flex justify-between gap-3">
-          <dt>Ongkir & biaya teralokasi</dt>
+          <dt>Ongkir & biaya pembayaran (di luar penjualan entitas)</dt>
           <dd>{rp(invoice.total - invoice.goods + invoice.discount)}</dd>
         </div>
         <div className="flex justify-between gap-3 border-t pt-3 font-bold">
@@ -179,6 +186,10 @@ function InvoicePage() {
             <FileText className="h-5 w-5 text-primary" />
             Faktur Pajak · Entitas {invoice.entity?.key ?? "A"}
           </h2>
+          <p className="text-sm">
+            Nilai barang setelah voucher: {rp(invoice.goodsAfterDiscount)}. Ongkir dan biaya
+            pembayaran tidak masuk penjualan entitas.
+          </p>
           <p className="text-sm">Draft · belum diterbitkan sebagai e-Faktur resmi.</p>
           <p className="text-xs text-muted-foreground">
             Nomor faktur, DPP dan PPN belum tersedia; tidak ada pajak yang dikarang atau dipungut

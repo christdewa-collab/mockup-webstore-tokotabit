@@ -1,3 +1,4 @@
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -17,10 +18,13 @@ import {
   LayoutGrid,
   Users,
   Globe,
+  Bell,
+  Zap,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { sellerSections, adminSections } from "@/lib/prototype-data";
+import { adminSections } from "@/lib/prototype-data";
+import { visibleSellerSections } from "@/lib/customers";
 import { usePrototype } from "@/lib/prototype";
 import { canAccessSellerCenter } from "@/lib/workflow";
 
@@ -36,6 +40,7 @@ const icons = [
 ];
 const sellerIcons: Record<string, typeof Store> = {
   "": LayoutGrid,
+  "flash-sales": Zap,
   products: Package,
   warehouses: Store,
   orders: ShoppingBag,
@@ -134,8 +139,11 @@ export function PortalLayout({
   section: string;
   children: ReactNode;
 }) {
-  const { shops, shop, activeShopId, setActiveShopId, notifications } = usePrototype();
-  const sections = mode === "seller" ? sellerSections : adminSections;
+  const { shops, shop, activeShopId, setActiveShopId, notificationItems, markNotificationsRead } =
+    usePrototype();
+  const items = notificationItems.filter((n) => mode === "admin" || n.shopId === activeShopId);
+  const unread = items.filter((n) => !n.read).length;
+  const sections = mode === "seller" ? visibleSellerSections(shop) : adminSections;
   return (
     <div className="mx-auto grid min-h-[calc(100dvh-100px)] max-w-[1440px] grid-cols-[minmax(0,1fr)] lg:grid-cols-[224px_minmax(0,1fr)]">
       <aside className="min-w-0 border-b bg-card lg:border-b-0 lg:border-r">
@@ -184,19 +192,6 @@ export function PortalLayout({
                 : s.id === "accounts"
                   ? CreditCard
                   : (icons[i] ?? Store);
-            if ("soon" in s && s.soon)
-              return (
-                <Button
-                  key={s.id}
-                  variant="ghost"
-                  disabled
-                  className="h-10 shrink-0 justify-start gap-3 text-xs lg:w-full"
-                >
-                  <Icon />
-                  {s.label}
-                  <span className="ml-auto rounded bg-muted px-1.5 text-[9px]">SOON</span>
-                </Button>
-              );
             return (
               <Button
                 key={s.id}
@@ -242,6 +237,62 @@ export function PortalLayout({
         </div>
       </aside>
       <main className="min-w-0 overflow-x-hidden bg-editorial px-4 py-7 sm:px-8 lg:px-10 lg:py-9">
+        <div className="mb-5 flex items-center justify-between border-b pb-3">
+          <span className="text-sm font-semibold">
+            {mode === "seller" ? "Seller Center" : "Webmaster"}
+          </span>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                size="icon"
+                title="Notifikasi"
+                aria-label={`Notifikasi, ${unread} belum dibaca`}
+                className="relative"
+              >
+                <Bell />
+                {unread > 0 && (
+                  <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-sale px-1 text-[10px] text-primary-foreground">
+                    {unread}
+                  </span>
+                )}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-80 max-w-[calc(100vw-32px)]">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-bold">Notifikasi</h2>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() =>
+                    mode === "admin"
+                      ? shops.forEach((s) => markNotificationsRead(s.id))
+                      : markNotificationsRead(activeShopId)
+                  }
+                >
+                  Tandai dibaca
+                </Button>
+              </div>
+              <div className="max-h-80 overflow-y-auto">
+                {items.length ? (
+                  items.map((n) => (
+                    <div
+                      key={n.id}
+                      className={`border-t py-3 text-xs ${n.read ? "text-muted-foreground" : "font-semibold text-foreground"}`}
+                    >
+                      <p>{n.text}</p>
+                      <p className="mt-1 text-[10px] text-muted-foreground">
+                        {new Date(n.at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })}
+                      </p>
+                    </div>
+                  ))
+                ) : (
+                  <p className="py-5 text-sm text-muted-foreground">Belum ada notifikasi.</p>
+                )}
+              </div>
+            </PopoverContent>
+          </Popover>
+        </div>
         {mode === "seller" && shop && !canAccessSellerCenter(shop) ? (
           <div className="space-y-5">
             <h1 className="text-3xl font-bold">Terima undangan toko</h1>
@@ -271,18 +322,6 @@ export function PortalLayout({
               )}
             {children}
           </>
-        )}
-        {notifications.length > 0 && (
-          <details className="mt-8 border-t pt-4 text-xs">
-            <summary className="cursor-pointer font-medium">
-              Notifikasi prototipe ({notifications.length})
-            </summary>
-            {notifications.slice(0, 8).map((n, i) => (
-              <p key={i} className="border-b py-3">
-                {n}
-              </p>
-            ))}
-          </details>
         )}
       </main>
     </div>

@@ -1,3 +1,4 @@
+import { StoreSettings } from "./store-settings";
 import { useState, type FormEvent } from "react";
 import {
   Plus,
@@ -62,6 +63,7 @@ import {
   SellerDomain,
 } from "./seller-tools";
 import { SellerVouchers } from "./vouchers";
+import { SellerCustomers } from "./customers";
 import { SellerEntityRequest } from "./dual-entities";
 
 export function SellerPage({ section = "" }: { section?: string }) {
@@ -85,6 +87,8 @@ export function SellerPage({ section = "" }: { section?: string }) {
           <SellerChat />
         ) : section === "decoration" ? (
           <SellerDecoration />
+        ) : section === "flash-sales" ? (
+          <StoreSettings flashOnly />
         ) : section === "collections" ? (
           <SellerCollections />
         ) : section === "vouchers" ? (
@@ -94,10 +98,7 @@ export function SellerPage({ section = "" }: { section?: string }) {
         ) : section === "domain" ? (
           <SellerDomain />
         ) : section === "customers" ? (
-          <>
-            <PageTitle eyebrow="SELLER CENTER / CUSTOMERS" title="Customers" />
-            <Empty label="Segera hadir" />
-          </>
+          <SellerCustomers />
         ) : (
           <Dashboard />
         )}

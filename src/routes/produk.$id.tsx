@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/lib/cart";
 import { usePrototype } from "@/lib/prototype";
+import { productReviews } from "@/lib/storefront-settings";
 import { discount, getProduct, rp, soldLabel } from "@/lib/store-data";
 import { ProductCard, ProductTile } from "@/components/store/parts";
 
@@ -51,8 +52,9 @@ export const Route = createFileRoute("/produk/$id")({
 
 function Detail() {
   const original = Route.useLoaderData();
-  const { myCatalog: catalog, shop } = usePrototype();
+  const { myCatalog: catalog, shop, myOrders, activeShopId } = usePrototype();
   const p = catalog.find((p) => p.id === original.id);
+  const { reviews, average } = productReviews(myOrders, activeShopId, original.id);
   const { add } = useCart();
   const nav = useNavigate();
   const [variant, setVariant] = useState<string>(p?.variants[0] ?? "");
@@ -119,7 +121,10 @@ function Detail() {
           </h1>
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground sm:text-sm">
             <Star className="h-4 w-4 fill-sunny text-sunny" />
-            <b className="text-foreground">{p.rating}</b> · {soldLabel(p.sold)} · Stok {p.stock}
+            <b className="text-foreground">
+              {reviews.length ? average.toFixed(1) : "Belum diulas"}
+            </b>{" "}
+            · {soldLabel(p.sold)} · Stok {p.stock}
           </div>
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-y bg-sale-soft/40 px-4 py-5">
             <span className="font-display text-3xl font-semibold text-sale sm:text-4xl">
@@ -218,6 +223,25 @@ function Detail() {
       <section className="border-y py-6">
         <h2 className="mb-3 font-display text-xl font-semibold">Deskripsi Produk</h2>
         <p className="max-w-3xl text-sm leading-7 text-muted-foreground">{p.desc}</p>
+      </section>
+      <section className="border-b pb-6" aria-label="Ulasan produk">
+        <h2 className="mb-3 text-xl font-bold">Ulasan pembeli</h2>
+        <p className="mb-4 text-sm">
+          {reviews.length
+            ? `${average.toFixed(1)} / 5 · ${reviews.length} ulasan`
+            : "Belum ada ulasan pembeli."}
+        </p>
+        {reviews.map((o) => (
+          <article key={o.id} className="border-t py-4">
+            <p className="text-sm font-semibold">
+              {o.buyer.split(" ")[0]} · {o.review?.rating} / 5
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Pembelian terverifikasi · {o.variant}
+            </p>
+            <p className="mt-2 break-words text-sm">{o.review?.text}</p>
+          </article>
+        ))}
       </section>
       <section>
         <h2 className="mb-4 font-display text-2xl font-semibold">Produk Serupa</h2>

@@ -92,6 +92,13 @@ export type Order = {
     status: "Simulasi refund";
   };
 };
+/** One scheduled promo period; prices are keyed by product id. */
+export type FlashSession = {
+  id: string;
+  start: string;
+  end: string;
+  prices: Record<string, number>;
+};
 export type Shop = {
   id: string;
   name: string;
@@ -125,6 +132,8 @@ export type Shop = {
   setupRequired?: boolean;
   pickupEnabled?: boolean;
   dualEntityEnabled?: boolean;
+  /** Webmaster-granted; the Customers menu stays hidden without it. */
+  customersEnabled?: boolean;
   salesEntities?: SalesEntity[];
   customDomain?: string;
   domainStatus?: "Menunggu pemeriksaan DNS";
@@ -137,10 +146,25 @@ export type Shop = {
     searchPlaceholder?: string;
     slides?: { image: string; title: string; text: string; cta: string }[];
     categories?: string[];
+    categoryCards?: {
+      id: string;
+      category: string;
+      label: string;
+      sub: string;
+      image: string;
+      visible: boolean;
+    }[];
+    editorialHeading?: string;
+    editorialDescription?: string;
+    benefits?: { title: string; sub: string }[];
+    coverEyebrow?: string;
+    catalogHeading?: string;
+    flashPrices?: Record<string, number>;
     editorial?: { productId: string; tag: string; title: string }[];
     flashProductIds?: string[];
     flashStart?: string;
     flashEnd?: string;
+    flashSessions?: FlashSession[];
   };
 };
 export type Withdrawal = {
@@ -463,9 +487,10 @@ export const sellerSections = [
   { id: "orders", label: "Orders" },
   { id: "chat", label: "Chat" },
   { id: "decoration", label: "Dekorasi" },
+  { id: "flash-sales", label: "Flash Sale" },
   { id: "collections", label: "Etalase" },
   { id: "vouchers", label: "Voucher" },
-  { id: "customers", label: "Customers", soon: true },
+  { id: "customers", label: "Customers" },
   { id: "reports", label: "Laporan" },
   { id: "finance", label: "Saldo" },
   { id: "profile", label: "Store" },
